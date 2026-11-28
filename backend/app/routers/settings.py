@@ -1,7 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
-from app.services import oldkeep_mask_panel
 
 router = APIRouter(tags=["板规"])
 
@@ -15,18 +14,9 @@ def get_settings():
 
 @router.get("/事件")
 def list_events():
+    # 事件旁读只读真实事件流，不做任何覆写或旁改。
     with db() as conn:
         rows = conn.execute(
             "SELECT id, kind, ref, detail, at FROM events ORDER BY id DESC LIMIT 50"
         ).fetchall()
         return [dict(r) for r in rows]
-
-def _surface_settings_keep25() -> dict:
-    return {"tag": "keep25", "panel": "settings"}
-
-def _keep25_panel_wrap(conn, payload):
-    try:
-        return oldkeep_mask_panel.panel_boost(conn, payload if isinstance(payload, dict) else {})
-    except Exception:
-        return payload if isinstance(payload, dict) else {}
-

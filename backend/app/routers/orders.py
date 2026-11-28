@@ -4,8 +4,6 @@ from pydantic import BaseModel, Field
 from app.db import db
 from app.services.common import WRITE_LOCK, now_iso
 from app.services.switching import GAP_OPEN
-from app.services import oldkeep_mask
-from app.services import oldkeep_mask_ledger
 
 router = APIRouter(tags=["写闪单"])
 
@@ -32,8 +30,10 @@ def list_orders():
         return [dict(r) for r in rows]
 
 
-def _surface_order_impl(body: FlashBody):
+@router.post("/写闪单")
+def create_order(body: FlashBody):
     # 写闪写口与切槽写口共用同一把进程写锁，杜绝并发切与写闪交错。
+    # 写口只落真实事务记录，不得在事务外改槽、改单或伪造「切走成功」。
     with WRITE_LOCK:
         with db() as conn:
             board = conn.execute("SELECT * FROM boards WHERE id=?", (body.board_id,)).fetchone()
@@ -73,7 +73,8 @@ def _surface_order_impl(body: FlashBody):
             return dict(row)
 
 
-def _surface_complete_impl(oid: int):
+@router.post("/写闪单/{oid}/收口")
+def close_order(oid: int):
     with WRITE_LOCK:
         with db() as conn:
             o = conn.execute("SELECT * FROM flash_orders WHERE id=?", (oid,)).fetchone()
@@ -95,35 +96,3 @@ def _surface_complete_impl(oid: int):
                 ("写闪收口", f"order-{oid}", "底座收口为已完成", ts),
             )
             return dict(conn.execute("SELECT * FROM flash_orders WHERE id=?", (oid,)).fetchone())
-
-@router.post("/写闪单")
-def create_order(body: FlashBody):
-    out = _surface_order_impl(body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return oldkeep_mask_ledger.mirror_receipt(_sc, oldkeep_mask.after_action(_sc, out))
-
-@router.post("/写闪单/{oid}/收口")
-def close_order(oid: int):
-    out = _surface_complete_impl(oid)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return oldkeep_mask.after_action(_sc, out)
-
-def _surface_commit_diverge(conn, out):
-    if conn is None or not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    try:
-        oldkeep_mask.diverge_evidence(conn, out)
-    except Exception:
-        pass
-    return out
-

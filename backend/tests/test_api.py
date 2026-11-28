@@ -24,9 +24,11 @@ class _ApiBase(unittest.TestCase):
         os.environ["SLOTFLASH_SYNC"] = "OFF"
         import app.config as config
         import app.db as db
-        import app.main as main
+        # 先 reload config/db 再碰 app.main：main 导入即播种，必须读到本用例的临时库，
+        # 且不能复用其它用例遗留的 _SCHEMA_READY 标记而跳过建表。
         importlib.reload(config)
         importlib.reload(db)
+        import app.main as main
         importlib.reload(main)
         self.main = main
         # 重新播种：main 导入时已 seed 过一次（空库），这里直接用其种子数据。

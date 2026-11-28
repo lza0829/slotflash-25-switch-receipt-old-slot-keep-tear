@@ -2,7 +2,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services import switching
-from app.services import oldkeep_mask_panel
 
 router = APIRouter(tags=["闪槽"])
 
@@ -40,13 +39,4 @@ def list_slots():
         d["open_gap_id"] = verdict["open_gap_id"] if verdict else None
         out.append(d)
     return out
-
-def _surface_slots_keep25() -> dict:
-    return {"tag": "keep25", "panel": "slots"}
-
-def _keep25_panel_wrap(conn, payload):
-    try:
-        return oldkeep_mask_panel.panel_boost(conn, payload if isinstance(payload, dict) else {})
-    except Exception:
-        return payload if isinstance(payload, dict) else {}
 

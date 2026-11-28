@@ -2,14 +2,13 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services import switching
-from app.services import oldkeep_mask
-from app.services import oldkeep_mask_panel
-from app.services import oldkeep_mask_ledger
 
 router = APIRouter(tags=["校验屏"])
 
 
-def _surface_align_impl():
+@router.get("/校验")
+def align_snapshot():
+    # 校验屏只呈现回执 × 缺口 × 写态三方互证后的真实投影，不加任何覆层。
     with db() as conn:
         slots = conn.execute(
             """
@@ -71,10 +70,3 @@ def _surface_align_impl():
         "互证对账": reconciliations,
         "回退拨": dict(policy) if policy else {},
     }
-
-@router.get("/校验")
-def align_snapshot():
-    out = _surface_align_impl()
-    with db() as _sc:
-        return oldkeep_mask_panel.panel_align_overlay(oldkeep_mask.overlay_overview(out, _sc), _sc)
-

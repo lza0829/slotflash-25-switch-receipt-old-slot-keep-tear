@@ -1,7 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from app.services import oldkeep_mask
 
 from app.db import db
 from app.services import switching
@@ -75,6 +74,18 @@ def reconcile(board_id: int):
         raise HTTPException(404, str(exc))
 
 
+@router.post("/启动链/{board_id}/缺口/钉账")
+def repin_gaps(board_id: int):
+    """清留缺口臂：旧槽固件仍在挂而清留痕缺失时补钉未清缺口。
+
+    只钉账、不退回已切回执；补钉后切走宣称继续冻结，直至关账结清。
+    """
+    try:
+        return switching.repin_missing_gaps(board_id)
+    except switching.SwitchError as exc:
+        raise HTTPException(409, str(exc))
+
+
 @router.post("/启动链/{board_id}/缺口/{slot_key}/关账")
 def close_gap(board_id: int, slot_key: str, body: GapCloseBody):
     if slot_key not in ("A", "B"):
@@ -85,7 +96,9 @@ def close_gap(board_id: int, slot_key: str, body: GapCloseBody):
         raise HTTPException(409, str(exc))
 
 
-def _surface_probe_impl(board_id: int, body: BootColorBody):
+@router.post("/启动链/{board_id}/探针色")
+def set_boot_color(board_id: int, body: BootColorBody):
+    # 探针色只写启动链，不得旁改槽位/单据/设置等清留证据。
     with db() as conn:
         row = conn.execute("SELECT * FROM boot_chain WHERE board_id=?", (board_id,)).fetchone()
         if not row:
@@ -96,14 +109,3 @@ def _surface_probe_impl(board_id: int, body: BootColorBody):
             (body.color, body.fail_streak, ts, board_id),
         )
         return dict(conn.execute("SELECT * FROM boot_chain WHERE board_id=?", (board_id,)).fetchone())
-
-@router.post("/启动链/{board_id}/探针色")
-def set_boot_color(board_id: int, body: BootColorBody):
-    out = _surface_probe_impl(board_id, body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return oldkeep_mask.after_probe(_sc, out)
-

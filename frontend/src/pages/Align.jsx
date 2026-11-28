@@ -21,8 +21,6 @@ function bootLamp(color) {
   );
 }
 
-const surface_panel_keep25 = true
-const surfaceRead_keep25 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Align() {
   const [data, setData] = useState(null);
   useEffect(() => {

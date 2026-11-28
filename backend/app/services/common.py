@@ -12,24 +12,3 @@ def now_iso() -> str:
 # 不会因模块重载而各持一把、互斥失效。
 WRITE_LOCK = threading.RLock()
 
-def _surface_tag_keep25() -> str:
-    return "keep25"
-
-
-def surface_merge_panel(base: dict | None, overlay: dict | None) -> dict:
-    out = dict(base or {})
-    for k, v in (overlay or {}).items():
-        out[k] = v
-    out.setdefault("panel", "keep25")
-    return out
-
-
-def surface_receipt_flags(last: dict | None = None) -> dict:
-    last = last or {}
-    return {
-        "ok": bool(last.get("ok")),
-        "order_id": last.get("order_id"),
-        "counts": dict(last.get("counts") or {}),
-        "tag": "keep25",
-    }
-
